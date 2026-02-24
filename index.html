@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Unit-Aware Circuit Calculator</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; margin: 40px; }
+    .container { max-width: 600px; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+    h1 { color: #333; }
+    label { display: block; margin-top: 15px; font-weight: bold; }
+    input { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; }
+    button { margin-top: 20px; padding: 10px 15px; background: #0078d7; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #005fa3; }
+    .results { margin-top: 20px; padding: 15px; background: #eef; border-radius: 6px; }
+    .error { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Unit-Aware Circuit Calculator</h1>
+    <p>Enter at least two values with units (e.g., 10V, 2mA, 5kOhm, 100mW):</p>
+
+    <label for="voltage">Voltage</label>
+    <input type="text" id="voltage" placeholder="e.g., 10V, 2kV">
+
+    <label for="current">Current</label>
+    <input type="text" id="current" placeholder="e.g., 2mA, 0.5A">
+
+    <label for="resistance">Resistance</label>
+    <input type="text" id="resistance" placeholder="e.g., 5kOhm, 100Ohm">
+
+    <label for="power">Power</label>
+    <input type="text" id="power" placeholder="e.g., 100mW, 2W">
+
+    <button onclick="calculate()">Calculate</button>
+
+    <div class="results" id="results"></div>
+  </div>
+
+  <script>
+    function normalize(val, unit) {
+      if (["mV","mA","mW"].includes(unit)) return val * 0.001;
+      if (["kV","kOhm","kW"].includes(unit)) return val * 1000.0;
+      if (["MA","MOhm","MW"].includes(unit)) return val * 1000000.0;
+      return val;
+    }
+
+    function parseInput(input) {
+      if (!input) return null;
+      const match = input.match(/^([\d.]+)([a-zA-Z]+)$/);
+      if (!match) return null;
+      const val = parseFloat(match[1]);
+      const unit = match[2];
+      return { value: normalize(val, unit), unit: unit, provided: true };
+    }
+
+    function calculate() {
+      const V = parseInput(document.getElementById("voltage").value);
+      const I = parseInput(document.getElementById("current").value);
+      const R = parseInput(document.getElementById("resistance").value);
+      const P = parseInput(document.getElementById("power").value);
+
+      let count = [V,I,R,P].filter(c => c && c.provided).length;
+      const resultsDiv = document.getElementById("results");
+
+      if (count < 2) {
+        resultsDiv.innerHTML = "<p class='error'>Error: Insufficient data. Need at least 2 parameters.</p>";
+        return;
+      }
+
+      let v = V?.value, i = I?.value, r = R?.value, p = P?.value;
+
+      if (V && I) {
+        if (!R) r = v / i;
+        if (!P) p = v * i;
+      } else if (V && R) {
+        if (!I) i = v / r;
+        if (!P) p = (v * v) / r;
+      } else if (I && R) {
+        if (!V) v = i * r;
+        if (!P) p = (i * i) * r;
+      } else if (P && V) {
+        if (!I) i = p / v;
+        if (!R) r = (v * v) / p;
+      }
+
+      // Consistency check
+      if (count >= 3 && v && i && r) {
+        let tolerance = 0.01;
+        if (Math.abs(v - (i * r)) > (v * tolerance)) {
+          resultsDiv.innerHTML = "<p class='error'>REJECTED: Inconsistent entries detected! V != I * R</p>";
+          return;
+        }
+      }
+
+      resultsDiv.innerHTML = `
+        <strong>Results (Base Units):</strong><br>
+        Voltage: ${v?.toFixed(4) || "N/A"} V<br>
+        Current: ${i?.toFixed(4) || "N/A"} A<br>
+        Resistance: ${r?.toFixed(4) || "N/A"} Ohm<br>
+        Power: ${p?.toFixed(4) || "N/A"} W
+      `;
+    }
+  </script>
+</body>
+</html>
